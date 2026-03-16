@@ -1,0 +1,19 @@
+{
+  "sample_rate_hz": 10,
+  "limits_mA": {
+    "open_loop_low_mA": 3.6,
+    "overrange_high_mA": 21.0
+  },
+  "channels": [
+    { "name": "Pc",  "physical": "cDAQ1Mod1/ai0", "lrv": 0, "urv": 10000, "unit": "bar" },
+    { "name": "Pu",  "physical": "cDAQ1Mod1/ai13", "lrv": 0, "urv": 10000, "unit": "bar" },
+    { "name": "Pd",  "physical": "cDAQ1Mod1/ai2", "lrv": 0, "urv": 10000, "unit": "bar" },
+    { "name": "P4",  "physical": "cDAQ1Mod1/ai3", "lrv": 0, "urv": 10000, "unit": "bar" },
+    { "name": "DP",  "physical": "cDAQ1Mod1/ai4", "lrv": 0, "urv": 200,   "unit": "bar" }
+  ],
+  "csv": {
+    "enabled": true,
+    "folder": "logs",
+    "file_prefix": "coreholder"
+  }
+}
