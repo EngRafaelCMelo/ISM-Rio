@@ -7,8 +7,9 @@ from PyQt5.QtWidgets import QApplication, QMessageBox
 from PyQt5.QtCore import QThread, QTimer
 
 from ui_main import MainWidget
-from splash import SplashWidget
 from daq_worker import DaqWorker
+from pump_worker import PumpWorker
+from oven_worker import OvenWorker
 
 
 def resource_path(relative_path: str) -> str:
@@ -31,9 +32,6 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
 
-    splash = SplashWidget()
-    splash.show()
-
     def open_main():
         try:
             config_path = resource_path("config.json")
@@ -41,13 +39,12 @@ def main():
 
             w = MainWidget(channel_names)
             w.show()
-            splash.close()
 
+            # ===== DAQ =====
             thread = QThread()
             worker = DaqWorker(config_path)
             worker.moveToThread(thread)
 
-            # ========= Conexões =========
             def on_start():
                 if not thread.isRunning():
                     thread.start()
@@ -61,14 +58,11 @@ def main():
             w.btn_stop.clicked.connect(on_stop)
 
             thread.started.connect(worker.start)
-
             worker.started.connect(lambda: w.set_running(True))
             worker.stopped.connect(lambda: w.set_running(False))
             worker.stopped.connect(thread.quit)
 
-            # payload esperado: ts, mA, eng_raw, eng, status
-            worker.data.connect(lambda p: w.update_data(p["ts"], p["mA"], p["eng_raw"], p["eng"], p["status"]))
-
+            worker.data.connect(w.update_data)
             worker.error.connect(w.show_error)
             worker.error.connect(lambda _: w.set_running(False))
             worker.error.connect(thread.quit)
@@ -76,19 +70,45 @@ def main():
             app.aboutToQuit.connect(worker.stop)
             app.aboutToQuit.connect(thread.quit)
 
+            # ===== BOMBA =====
+            pump = PumpWorker(port="COM5", baudrate=9600)
+            pump.flow_received.connect(w.update_pump_flow)
+            pump.raw_received.connect(w.update_pump_raw)
+            pump.status.connect(w.update_pump_status)
+            pump.error.connect(w.update_pump_error)
+
+            w.btn_pump_connect.clicked.connect(pump.start)
+            w.btn_pump_disconnect.clicked.connect(pump.stop)
+
+            app.aboutToQuit.connect(pump.stop)
+
+            # ===== ESTUFA =====
+            oven = OvenWorker(port="COM6", baudrate=9600)
+            oven.temp_received.connect(w.update_oven_temp)
+            oven.raw_received.connect(w.update_oven_raw)
+            oven.status.connect(w.update_oven_status)
+            oven.error.connect(w.update_oven_error)
+
+            w.btn_oven_connect.clicked.connect(oven.start)
+            w.btn_oven_disconnect.clicked.connect(oven.stop)
+
+            app.aboutToQuit.connect(oven.stop)
+
             w.set_running(False)
 
-            # mantém refs
+            # mantém referências vivas
             app._w = w
             app._thread = thread
             app._worker = worker
+            app._pump = pump
+            app._oven = oven
 
             app.setQuitOnLastWindowClosed(True)
 
         except Exception as e:
             show_fatal_error("Falha ao abrir a tela principal.", e)
 
-    QTimer.singleShot(600, open_main)
+    QTimer.singleShot(100, open_main)
     sys.exit(app.exec_())
 
 
